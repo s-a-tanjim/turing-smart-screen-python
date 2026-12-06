@@ -1,0 +1,340 @@
+# CatNap: rounded cards on dark navy, with a sleeping cat keeping an eye on the uptime.
+# Donuts for CPU / GPU / RAM, then network, temperatures, storage and fan underneath.
+# The GPU donut shows the busiest GPU (integrated or dedicated), with the load of each one under it.
+# The static parts (cards, icons, names, donut tracks, the cat) are drawn by background.py: if you move
+# something here, change it there too and run it again.
+# The CUSTOM values at the end come from the classes of the same name in library/sensors/sensors_custom.py
+---
+display:
+  DISPLAY_SIZE: 3.5"
+  DISPLAY_ORIENTATION: landscape
+  DISPLAY_RGB_LED: 10, 147, 253
+
+static_images:
+  BACKGROUND:
+    PATH: background.png
+    X: 0
+    Y: 0
+    WIDTH: 480
+    HEIGHT: 320
+
+STATS:
+  DATE:
+    INTERVAL: 1
+    HOUR:
+      TEXT:
+        FORMAT: "h:mm a"
+        SHOW: True
+        X: 12
+        Y: 20
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 26
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: lm
+    DAY:
+      TEXT:
+        FORMAT: "EEE, MMM dd"
+        SHOW: True
+        X: 147
+        Y: 21
+        FONT: roboto/Roboto-Regular.ttf
+        FONT_SIZE: 16
+        FONT_COLOR: 201, 214, 242
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: lm
+  CPU:
+    PERCENTAGE:
+      INTERVAL: 1
+      RADIAL:
+        SHOW: True
+        X: 175
+        Y: 114
+        RADIUS: 36
+        WIDTH: 8
+        MIN_VALUE: 0
+        MAX_VALUE: 100
+        ANGLE_START: 270
+        ANGLE_END: 270
+        ANGLE_STEPS: 1
+        ANGLE_SEP: 0
+        CLOCKWISE: True
+        BAR_COLOR: 10, 147, 253
+        BAR_DECORATION: Ellipse
+        BAR_BACKGROUND_COLOR: 13, 40, 110
+        SHOW_TEXT: True
+        SHOW_UNIT: True
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 19
+        FONT_COLOR: 255, 255, 255
+        TEXT_OFFSET: [-2, 0]
+        BACKGROUND_IMAGE: background.png
+      LINE_GRAPH:
+        SHOW: True
+        X: 120
+        Y: 175
+        WIDTH: 110
+        HEIGHT: 26
+        MIN_VALUE: -5
+        MAX_VALUE: 100
+        HISTORY_SIZE: 55
+        AUTOSCALE: False
+        LINE_COLOR: 10, 147, 253
+        LINE_WIDTH: 2
+        AXIS: False
+        BACKGROUND_IMAGE: background.png
+    FREQUENCY:
+      INTERVAL: 5
+      TEXT:
+        SHOW: True
+        MIN_SIZE: 0
+        X: 175
+        Y: 170
+        FONT: roboto/Roboto-Regular.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 159, 178, 216
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: ms
+    TEMPERATURE:
+      INTERVAL: 5
+      TEXT:
+        SHOW: True
+        MIN_SIZE: 0
+        X: 320
+        Y: 250
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 14
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: rm
+  GPU:
+    INTERVAL: 2
+    # Load is drawn by the custom GpuBusiest value below, which also counts the integrated GPU
+    TEMPERATURE:
+      TEXT:
+        SHOW: True
+        MIN_SIZE: 0
+        X: 320
+        Y: 270
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 14
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: rm
+  MEMORY:
+    INTERVAL: 5
+    VIRTUAL:
+      RADIAL:
+        SHOW: True
+        X: 415
+        Y: 114
+        RADIUS: 36
+        WIDTH: 8
+        MIN_VALUE: 0
+        MAX_VALUE: 100
+        ANGLE_START: 270
+        ANGLE_END: 270
+        ANGLE_STEPS: 1
+        ANGLE_SEP: 0
+        CLOCKWISE: True
+        BAR_COLOR: 146, 85, 246
+        BAR_DECORATION: Ellipse
+        BAR_BACKGROUND_COLOR: 48, 34, 108
+        SHOW_TEXT: True
+        SHOW_UNIT: True
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 19
+        FONT_COLOR: 255, 255, 255
+        TEXT_OFFSET: [-2, 0]
+        BACKGROUND_IMAGE: background.png
+      LINE_GRAPH:
+        SHOW: True
+        X: 360
+        Y: 175
+        WIDTH: 110
+        HEIGHT: 26
+        MIN_VALUE: -5
+        MAX_VALUE: 100
+        HISTORY_SIZE: 55
+        AUTOSCALE: False
+        LINE_COLOR: 146, 85, 246
+        LINE_WIDTH: 2
+        AXIS: False
+        BACKGROUND_IMAGE: background.png
+  DISK:
+    INTERVAL: 10
+    USED:
+      GRAPH:
+        SHOW: True
+        X: 346
+        Y: 238
+        WIDTH: 116
+        HEIGHT: 6
+        MIN_VALUE: 0
+        MAX_VALUE: 100
+        BAR_COLOR: 247, 179, 89
+        BAR_OUTLINE: False
+        BACKGROUND_IMAGE: background.png
+      PERCENT_TEXT:
+        SHOW: True
+        MIN_SIZE: 0
+        X: 462
+        Y: 226
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 14
+        FONT_COLOR: 247, 179, 89
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: rm
+  CUSTOM:
+    INTERVAL: 2
+    GpuBusiest:
+      RADIAL:
+        SHOW: True
+        X: 295
+        Y: 114
+        RADIUS: 36
+        WIDTH: 8
+        MIN_VALUE: 0
+        MAX_VALUE: 100
+        ANGLE_START: 270
+        ANGLE_END: 270
+        ANGLE_STEPS: 1
+        ANGLE_SEP: 0
+        CLOCKWISE: True
+        BAR_COLOR: 4, 230, 160
+        BAR_DECORATION: Ellipse
+        BAR_BACKGROUND_COLOR: 4, 70, 64
+        SHOW_TEXT: True
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 19
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+      LINE_GRAPH:
+        SHOW: True
+        X: 240
+        Y: 175
+        WIDTH: 110
+        HEIGHT: 26
+        MIN_VALUE: -5
+        MAX_VALUE: 100
+        AUTOSCALE: False
+        LINE_COLOR: 4, 230, 160
+        LINE_WIDTH: 2
+        AXIS: False
+        BACKGROUND_IMAGE: background.png
+    GpuBreakdown:
+      TEXT:
+        SHOW: True
+        X: 295
+        Y: 170
+        FONT: roboto/Roboto-Regular.ttf
+        FONT_SIZE: 12
+        FONT_COLOR: 159, 178, 216
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: ms
+    UptimeShort:
+      TEXT:
+        SHOW: True
+        X: 60
+        Y: 186
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 14
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: mm
+    RamUsage:
+      TEXT:
+        SHOW: True
+        X: 415
+        Y: 170
+        FONT: roboto/Roboto-Regular.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 159, 178, 216
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: ms
+    NetUpload:
+      TEXT:
+        SHOW: True
+        X: 119
+        Y: 255
+        FONT: roboto/Roboto-Medium.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: lm
+      LINE_GRAPH:
+        SHOW: True
+        X: 18
+        Y: 242
+        WIDTH: 78
+        HEIGHT: 26
+        MIN_VALUE: 0
+        MAX_VALUE: 100000000000
+        AUTOSCALE: True
+        LINE_COLOR: 7, 240, 132
+        LINE_WIDTH: 2
+        AXIS: False
+        BACKGROUND_IMAGE: background.png
+    NetDownload:
+      TEXT:
+        SHOW: True
+        X: 119
+        Y: 289
+        FONT: roboto/Roboto-Medium.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: lm
+      LINE_GRAPH:
+        SHOW: True
+        X: 18
+        Y: 276
+        WIDTH: 78
+        HEIGHT: 26
+        MIN_VALUE: 0
+        MAX_VALUE: 100000000000
+        AUTOSCALE: True
+        LINE_COLOR: 0, 145, 239
+        LINE_WIDTH: 2
+        AXIS: False
+        BACKGROUND_IMAGE: background.png
+    NetLatency:
+      TEXT:
+        SHOW: True
+        X: 180
+        Y: 228
+        FONT: roboto/Roboto-Medium.ttf
+        FONT_SIZE: 13
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: rm
+    SsdTemperature:
+      TEXT:
+        SHOW: True
+        X: 320
+        Y: 290
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 14
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: rm
+    DiskUsage:
+      TEXT:
+        SHOW: True
+        X: 346
+        Y: 256
+        FONT: roboto/Roboto-Regular.ttf
+        FONT_SIZE: 12
+        FONT_COLOR: 159, 178, 216
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: lm
+    FanRpm:
+      TEXT:
+        SHOW: True
+        X: 462
+        Y: 293
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 14
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: rm

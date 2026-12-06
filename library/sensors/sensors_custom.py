@@ -99,3 +99,285 @@ class ExampleCustomTextOnlyData(CustomDataSource):
     def last_values(self) -> List[float]:
         # If a custom data class only has text values, it won't be possible to display line graph
         pass
+
+
+# Custom data used by the CatNap theme: values the standard sensors do not offer in these formats
+# (memory and disk in GB, compact uptime, fan speed in RPM, SSD temperature, network speed in Mbps)
+class _SystemProbe:
+    # Shared helpers: psutil is imported on first use so this file can still be loaded without it
+    @staticmethod
+    def psutil():
+        import psutil
+        return psutil
+
+    @staticmethod
+    def gigabytes(size: float) -> str:
+        value = size / 1024 ** 3
+        return f'{value:.1f}' if value < 100 else f'{value:.0f}'
+
+
+class RamUsage(CustomDataSource):
+    # Used / total memory, e.g. "14.3 / 61 GB"
+    def as_numeric(self) -> float:
+        pass
+
+    def as_string(self) -> str:
+        memory = _SystemProbe.psutil().virtual_memory()
+        used = memory.total - memory.available
+        return f'{_SystemProbe.gigabytes(used)} / {memory.total / 1024 ** 3:.0f} GB'
+
+    def last_values(self) -> List[float]:
+        pass
+
+
+class DiskUsage(CustomDataSource):
+    # Used / usable space of the system disk in decimal GB like the standard disk sensor, e.g. "385 / 476 GB"
+    def as_numeric(self) -> float:
+        pass
+
+    def as_string(self) -> str:
+        disk = _SystemProbe.psutil().disk_usage("/")
+        return f'{disk.used / 10 ** 9:.0f} / {(disk.used + disk.free) / 10 ** 9:.0f} GB'
+
+    def last_values(self) -> List[float]:
+        pass
+
+
+class UptimeShort(CustomDataSource):
+    # Time since boot, e.g. "12d 4h 32m"
+    def as_numeric(self) -> float:
+        pass
+
+    def as_string(self) -> str:
+        import time
+        minutes = int(time.time() - _SystemProbe.psutil().boot_time()) // 60
+        days, hours, minutes = minutes // 1440, minutes % 1440 // 60, minutes % 60
+        if days:
+            return f'{days}d {hours}h {minutes}m'
+        return f'{hours}h {minutes}m'
+
+    def last_values(self) -> List[float]:
+        pass
+
+
+class FanRpm(CustomDataSource):
+    # Fastest fan reported by the system, e.g. "992 RPM", or "Idle" when every fan is stopped (laptops stop them
+    # when cool). "--" if the system reports no fan (e.g. on Windows)
+    def as_numeric(self) -> float:
+        pass
+
+    def as_string(self) -> str:
+        try:
+            fans = _SystemProbe.psutil().sensors_fans()
+            speeds = [fan.current for entries in fans.values() for fan in entries]
+            if max(speeds) == 0:
+                return 'Idle'
+            return f'{int(max(speeds))} RPM'
+        except Exception:
+            return '--'
+
+    def last_values(self) -> List[float]:
+        pass
+
+
+class SsdTemperature(CustomDataSource):
+    # Temperature of the first NVMe drive, e.g. "30°C". "--" if the system does not report it
+    def as_numeric(self) -> float:
+        pass
+
+    def as_string(self) -> str:
+        try:
+            return f'{int(_SystemProbe.psutil().sensors_temperatures()["nvme"][0].current)}°C'
+        except Exception:
+            return '--'
+
+    def last_values(self) -> List[float]:
+        pass
+
+
+class _NetSpeed(CustomDataSource):
+    # Speed in bits per second, added up over the ETH and WLO interfaces set in config.yaml
+    HISTORY_SIZE = 39
+    counter = ""  # psutil counter to follow: bytes_sent or bytes_recv
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        # Each direction keeps its own history and its own last reading
+        cls.history = [math.nan] * cls.HISTORY_SIZE
+        cls.previous = None  # (time, bytes) of the previous reading
+        cls.speed = 0.0
+
+    def as_numeric(self) -> float:
+        import time
+        import library.config as config
+        cls = type(self)
+        cards = [config.CONFIG_DATA["config"].get(key, "") for key in ("ETH", "WLO")]
+        counters = _SystemProbe.psutil().net_io_counters(pernic=True)
+        total = sum(getattr(counters[card], cls.counter) for card in cards if card in counters)
+        now = time.monotonic()
+        if cls.previous is not None and now > cls.previous[0]:
+            cls.speed = max(0.0, (total - cls.previous[1]) * 8 / (now - cls.previous[0]))
+        cls.previous = (now, total)
+
+        cls.history.append(cls.speed)
+        cls.history.pop(0)
+        return cls.speed
+
+    def as_string(self) -> str:
+        speed = type(self).speed
+        if speed >= 99_950_000:
+            return f'{speed / 1_000_000:.0f} Mbps'
+        if speed >= 1_000_000:
+            return f'{speed / 1_000_000:.1f} Mbps'
+        return f'{speed / 1000:.0f} Kbps'
+
+    def last_values(self) -> List[float]:
+        return type(self).history
+
+
+class NetUpload(_NetSpeed):
+    counter = "bytes_sent"
+
+
+class NetDownload(_NetSpeed):
+    counter = "bytes_recv"
+
+
+class NetLatency(CustomDataSource):
+    # Round-trip time of one ping to the PING address set in config.yaml, e.g. "12 ms".
+    # "--" when there is no answer within a second, or when the system does not allow sending pings
+    TIMEOUT = 1  # in seconds: this reading holds up the other custom values while it waits
+
+    def as_numeric(self) -> float:
+        pass
+
+    def as_string(self) -> str:
+        try:
+            from ping3 import ping
+            import library.config as config
+            address = config.CONFIG_DATA["config"].get("PING", "127.0.0.1")
+            delay = ping(dest_addr=address, unit="ms", timeout=self.TIMEOUT)
+        except Exception:
+            return '--'
+        if not delay:  # None on timeout, False when the address cannot be resolved
+            return '--'
+        if delay < 1:
+            return '<1 ms'
+        return f'{delay:.0f} ms'
+
+    def last_values(self) -> List[float]:
+        pass
+
+
+class _GpuLoads:
+    # Load of every GPU, for laptops with two of them: the standard GPU sensor only reads the Nvidia (or AMD) card,
+    # which stays at 0 % while the integrated GPU does the everyday work.
+    # The integrated GPU load is the busy time of its engines, read from the kernel's per-process DRM statistics
+    # (/proc/<pid>/fdinfo, the same source as htop's GPU meter). Linux only: elsewhere it is reported as missing.
+    INTEGRATED_NAMES = {"i915": "Intel", "amdgpu": "AMD"}
+
+    previous = None  # (time, {client: engine busy time in ns}) of the previous reading
+    integrated = math.nan  # in %
+    integrated_name = "iGPU"
+    dedicated = math.nan  # in %
+    dedicated_name = None
+
+    @classmethod
+    def _engine_times(cls) -> dict:
+        import os
+        clients = {}
+        for pid in filter(str.isdigit, os.listdir("/proc")):
+            fd_dir = f"/proc/{pid}/fd"
+            try:
+                fds = os.listdir(fd_dir)
+            except OSError:
+                continue  # process gone, or owned by another user
+            for fd in fds:
+                try:
+                    if not os.readlink(f"{fd_dir}/{fd}").startswith("/dev/dri/"):
+                        continue
+                    with open(f"/proc/{pid}/fdinfo/{fd}") as file:
+                        info = dict(line.rstrip("\n").split(":\t", 1) for line in file if ":\t" in line)
+                except (OSError, ValueError):
+                    continue
+                driver = info.get("drm-driver")
+                if driver not in cls.INTEGRATED_NAMES:
+                    continue
+                cls.integrated_name = cls.INTEGRATED_NAMES[driver]
+                # A client can be reached through several file descriptors: count it once
+                clients[(info.get("drm-pdev"), info.get("drm-client-id"))] = sum(
+                    int(value.split()[0]) for key, value in info.items()
+                    if key.startswith("drm-engine-") and not key.startswith("drm-engine-capacity-"))
+        return clients
+
+    @classmethod
+    def refresh(cls):
+        import time
+        try:
+            now, clients = time.monotonic(), cls._engine_times()
+            if cls.previous is not None and clients and now > cls.previous[0]:
+                busy = sum(max(0, value - cls.previous[1][client]) for client, value in clients.items()
+                           if client in cls.previous[1])
+                cls.integrated = min(100.0, busy / ((now - cls.previous[0]) * 1e9) * 100)
+            elif not clients:
+                cls.integrated = math.nan
+            cls.previous = (now, clients)
+        except Exception:
+            cls.integrated = math.nan
+
+        try:
+            # Reuse the value the standard GPU sensor has just read, instead of querying the card a second time
+            import library.stats as stats
+            cls.dedicated = stats.Gpu.last_values_gpu_percentage[-1]
+        except Exception:
+            cls.dedicated = math.nan
+
+        if cls.dedicated_name is None and not math.isnan(cls.dedicated):
+            cls.dedicated_name = "GPU"
+            try:
+                import GPUtil
+                name = GPUtil.getGPUs()[0].name
+                cls.dedicated_name = next((word for word in ("RTX", "GTX") if word in name), "Nvidia")
+            except Exception:
+                pass
+
+    @classmethod
+    def available(cls) -> list:  # [(name, load in %)] of the GPUs that report a load
+        loads = [(cls.integrated_name, cls.integrated), (cls.dedicated_name, cls.dedicated)]
+        return [(name, load) for name, load in loads if not math.isnan(load)]
+
+
+class GpuBusiest(CustomDataSource):
+    # Load of the busiest GPU, e.g. "41%"
+    HISTORY_SIZE = 55
+    history = [math.nan] * HISTORY_SIZE
+    value = math.nan
+
+    def as_numeric(self) -> float:
+        cls = type(self)
+        _GpuLoads.refresh()
+        loads = [load for _, load in _GpuLoads.available()]
+        cls.value = max(loads) if loads else math.nan
+        cls.history.append(cls.value)
+        cls.history.pop(0)
+        return cls.value
+
+    def as_string(self) -> str:
+        value = type(self).value
+        return '--' if math.isnan(value) else f'{value:.0f}%'
+
+    def last_values(self) -> List[float]:
+        return type(self).history
+
+
+class GpuBreakdown(CustomDataSource):
+    # Load of each GPU, e.g. "Intel 41%  RTX 0%". Shows the readings taken by GpuBusiest: list that one first
+    def as_numeric(self) -> float:
+        pass
+
+    def as_string(self) -> str:
+        loads = _GpuLoads.available()
+        return '  '.join(f'{name} {load:.0f}%' for name, load in loads) if loads else '--'
+
+    def last_values(self) -> List[float]:
+        pass

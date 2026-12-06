@@ -1,0 +1,24 @@
+; Companion unit for turing-smart-screen-python.service:
+; - before the computer suspends/hibernates, stop the monitor (it turns the screen off on exit)
+; - after the computer resumes, start the monitor again (screen is re-initialized and turned on)
+;
+; Install:
+;   sudo cp tools/turing-smart-screen-python-sleep.service /etc/systemd/system/
+;   sudo systemctl daemon-reload
+;   sudo systemctl enable turing-smart-screen-python-sleep.service
+
+[Unit]
+Description=Turn Turing Smart Screen off during suspend
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+; Synchronous stop: suspend waits until the screen has been turned off
+ExecStart=/usr/bin/systemctl stop turing-smart-screen-python.service
+; Non-blocking start on resume, to avoid holding up the resume transaction
+ExecStop=/usr/bin/systemctl --no-block start turing-smart-screen-python.service
+
+[Install]
+WantedBy=sleep.target
