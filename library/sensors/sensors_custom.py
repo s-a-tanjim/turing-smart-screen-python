@@ -111,6 +111,44 @@ class _SystemProbe:
         return psutil
 
     @staticmethod
+    def lhm():
+        # LibreHardwareMonitor module, on Windows, once the program has loaded it for the other sensors
+        # (HW_SENSORS: AUTO or LHM). None elsewhere: never load it a second time here
+        import sys
+        return sys.modules.get("library.sensors.sensors_librehardwaremonitor")
+
+    @staticmethod
+    def lhm_values(hardware_types: tuple, sensor_type: str) -> List[float]:
+        # Values of every LibreHardwareMonitor sensor of this type (e.g. "Fan") on hardware of these types
+        lhm = _SystemProbe.lhm()
+        if lhm is None:
+            return []
+        kinds, types = lhm.Hardware.HardwareType, lhm.Hardware.SensorType
+        wanted = [getattr(kinds, name) for name in hardware_types if hasattr(kinds, name)]
+        # GPUs are refreshed every few seconds by the standard GPU sensor: only read them, from another thread
+        refreshed_elsewhere = [getattr(kinds, name) for name in ("GpuNvidia", "GpuAmd", "GpuIntel") if hasattr(kinds, name)]
+        values = []
+        for hardware in lhm.handle.Hardware:
+            if not any(hardware.HardwareType == kind for kind in wanted):
+                continue
+            for part in [hardware, *hardware.SubHardware]:  # motherboard fans are in its Super I/O sub-hardware
+                if not any(hardware.HardwareType == kind for kind in refreshed_elsewhere):
+                    part.Update()
+                values += [float(sensor.Value) for sensor in part.Sensors
+                           if sensor.SensorType == getattr(types, sensor_type) and sensor.Value is not None]
+        return values
+
+    @staticmethod
+    def fan_speeds() -> List[float]:
+        # Speed of every fan, in RPM
+        import sys
+        if sys.platform != "win32":
+            return [fan.current for entries in _SystemProbe.psutil().sensors_fans().values() for fan in entries]
+
+        # On Windows psutil does not see fans: use LibreHardwareMonitor. Motherboard fans need the PawnIO driver
+        return _SystemProbe.lhm_values(("Motherboard", "EmbeddedController", "Cooler", "GpuNvidia", "GpuAmd", "GpuIntel"), "Fan")
+
+    @staticmethod
     def gigabytes(size: float) -> str:
         value = size / 1024 ** 3
         return f'{value:.1f}' if value < 100 else f'{value:.0f}'
@@ -162,14 +200,13 @@ class UptimeShort(CustomDataSource):
 
 class FanRpm(CustomDataSource):
     # Fastest fan reported by the system, e.g. "992 RPM", or "Idle" when every fan is stopped (laptops stop them
-    # when cool). "--" if the system reports no fan (e.g. on Windows)
+    # when cool). "--" if the system reports no fan
     def as_numeric(self) -> float:
         pass
 
     def as_string(self) -> str:
         try:
-            fans = _SystemProbe.psutil().sensors_fans()
-            speeds = [fan.current for entries in fans.values() for fan in entries]
+            speeds = _SystemProbe.fan_speeds()
             if max(speeds) == 0:
                 return 'Idle'
             return f'{int(max(speeds))} RPM'
@@ -186,7 +223,11 @@ class SsdTemperature(CustomDataSource):
         pass
 
     def as_string(self) -> str:
+        import sys
         try:
+            if sys.platform == "win32":
+                # psutil has no temperatures on Windows: first drive that reports one, through LibreHardwareMonitor
+                return f'{int(_SystemProbe.lhm_values(("Storage",), "Temperature")[0])}°C'
             return f'{int(_SystemProbe.psutil().sensors_temperatures()["nvme"][0].current)}°C'
         except Exception:
             return '--'
@@ -378,6 +419,25 @@ class GpuBreakdown(CustomDataSource):
     def as_string(self) -> str:
         loads = _GpuLoads.available()
         return '  '.join(f'{name} {load:.0f}%' for name, load in loads) if loads else '--'
+
+    def last_values(self) -> List[float]:
+        pass
+
+
+class GpuTemperature(CustomDataSource):
+    # Temperature of the GPU read by the standard GPU sensor, e.g. "45°C", or "--" while it reports none.
+    # The standard TEMPERATURE text hides itself for good after its first missing reading, which happens all the time
+    # on laptops: the dedicated GPU is powered off when idle. This one comes back as soon as the GPU reports again
+    def as_numeric(self) -> float:
+        pass
+
+    def as_string(self) -> str:
+        try:
+            import library.stats as stats
+            value = stats.Gpu.last_values_gpu_temperature[-1]
+            return '--' if math.isnan(value) else f'{int(value)}°C'
+        except Exception:
+            return '--'
 
     def last_values(self) -> List[float]:
         pass

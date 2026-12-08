@@ -110,9 +110,10 @@ STATS:
   GPU:
     INTERVAL: 2
     # Load is drawn by the custom GpuBusiest value below, which also counts the integrated GPU
+    # Temperature is drawn by the custom GpuTemperature value below: this one hides itself for good when the GPU sleeps
     TEMPERATURE:
       TEXT:
-        SHOW: True
+        SHOW: False
         MIN_SIZE: 0
         X: 320
         Y: 270
@@ -305,6 +306,16 @@ STATS:
         Y: 228
         FONT: roboto/Roboto-Medium.ttf
         FONT_SIZE: 13
+        FONT_COLOR: 255, 255, 255
+        BACKGROUND_IMAGE: background.png
+        ANCHOR: rm
+    GpuTemperature:
+      TEXT:
+        SHOW: True
+        X: 320
+        Y: 270
+        FONT: roboto/Roboto-Bold.ttf
+        FONT_SIZE: 14
         FONT_COLOR: 255, 255, 255
         BACKGROUND_IMAGE: background.png
         ANCHOR: rm
